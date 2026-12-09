@@ -1,0 +1,47 @@
+name: Laravel CI
+
+# Se ejecuta solo cada vez que subes cambios (push) o abres un pull request hacia main
+on:
+  push:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+
+    env:
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, curl, zip, pdo_sqlite, sqlite3
+
+      - name: Instalar dependencias de Composer
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Configurar entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Configurar SQLite para pruebas
+        run: |
+          rm -f database/database.sqlite
+          touch database/database.sqlite
+
+      - name: Ejecutar migraciones
+        run: php artisan migrate --force
+
+      - name: Ejecutar seeders
+        run: php artisan db:seed --force
+
+      - name: Ejecutar pruebas automaticas
+        run: php artisan test
